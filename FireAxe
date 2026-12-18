@@ -1,0 +1,45 @@
+extends "res://WeaponBase.gd"
+
+@export var swing_range: float = 2.2
+@export var swing_angle_degrees: float = 60.0
+@export var hit_mask: int = 0xFFFFFFFF
+
+func _ready() -> void:
+	weapon_name = "Пожарный топор"
+	damage = 40.0
+	fire_rate = 0.9
+	max_ammo = 0
+	reload_time = 0.0
+	is_melee = true
+	range = swing_range
+	spread_degrees = 0.0
+	pellets = 0
+	auto_fire = false
+	super._ready()
+
+func _fire() -> void:
+	var origin := _get_shot_origin()
+	var forward := -_get_shot_basis().z
+	forward.y = 0.0
+	forward = forward.normalized()
+	var space := get_world_3d().direct_space_state
+	var shape := SphereShape3D.new()
+	shape.radius = swing_range
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = shape
+	query.transform = Transform3D(Basis(), origin + forward * swing_range * 0.5)
+	query.exclude = []
+	if player:
+		query.exclude.append(player.get_rid())
+	var results := space.intersect_shape(query, 16)
+	for r in results:
+		var collider: Node = r.collider
+		if collider == null or collider == player:
+			continue
+		var to := collider.global_position - global_position
+		to.y = 0.0
+		if to.length() < 0.01:
+			continue
+		var angle := rad_to_deg(forward.angle_to(to.normalized()))
+		if angle <= swing_angle_degrees and collider.has_method("take_damage"):
+			collider.take_damage(damage)
