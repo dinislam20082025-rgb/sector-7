@@ -1,0 +1,33 @@
+extends "res://WeaponBase.gd"
+
+@export var pump_time: float = 0.6
+@export var impact_scene: PackedScene
+
+var _pump_timer: float = 0.0
+
+func _ready() -> void:
+	weapon_name = "Дробовик"
+	damage = 9.0
+	fire_rate = 0.85
+	max_ammo = 6
+	reload_time = 2.2
+	is_melee = false
+	range = 35.0
+	spread_degrees = 5.0
+	pellets = 8
+	auto_fire = false
+	super._ready()
+
+func _process(delta: float) -> void:
+	super._process(delta)
+	if _pump_timer > 0.0:
+		_pump_timer -= delta
+
+func _fire() -> void:
+	for i in pellets:
+		var hit := _hitscan_one(spread_degrees)
+		if not hit.is_empty() and impact_scene:
+			var imp := impact_scene.instantiate()
+			get_tree().current_scene.add_child(imp)
+			imp.global_position = hit.position
+	_pump_timer = pump_time
