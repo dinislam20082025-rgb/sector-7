@@ -1,0 +1,23 @@
+extends "res://WeaponBase.gd"
+
+@export var impact_scene: PackedScene
+
+func _ready() -> void:
+	weapon_name = "Пистолет"
+	damage = 18.0
+	fire_rate = 0.25
+	max_ammo = 12
+	reload_time = 1.2
+	is_melee = false
+	range = 80.0
+	spread_degrees = 0.6
+	pellets = 1
+	auto_fire = false
+	super._ready()
+
+func _fire() -> void:
+	var hit := _hitscan_one(spread_degrees)
+	if not hit.is_empty() and impact_scene:
+		var imp := impact_scene.instantiate()
+		get_tree().current_scene.add_child(imp)
+		imp.global_position = hit.position
