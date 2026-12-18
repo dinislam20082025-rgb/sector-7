@@ -1,0 +1,102 @@
+extends Node3D
+
+signal weapon_fired
+signal weapon_reloading
+signal ammo_changed(current: int, max_ammo: int)
+
+@export_group("Stats")
+@export var weapon_name: String = "Weapon"
+@export var damage: float = 10.0
+@export var fire_rate: float = 0.3
+@export var max_ammo: int = 12
+@export var reload_time: float = 1.5
+@export var is_melee: bool = false
+@export var range: float = 100.0
+@export var spread_degrees: float = 0.0
+@export var pellets: int = 1
+@export var auto_fire: bool = false
+
+@export_group("Nodes")
+@export var muzzle: Marker3D
+@export var camera: Camera3D
+@export var player: Node3D
+
+var current_ammo: int
+var _cooldown: float = 0.0
+var _reloading: bool = false
+var _reload_timer: float = 0.0
+var _trigger_held: bool = false
+
+func _ready() -> void:
+	current_ammo = max_ammo
+	ammo_changed.emit(current_ammo, max_ammo)
+
+func _process(delta: float) -> void:
+	if _cooldown > 0.0:
+		_cooldown -= delta
+	if _reloading:
+		_reload_timer -= delta
+		if _reload_timer <= 0.0:
+			_finish_reload()
+
+func try_fire() -> void:
+	if _reloading or _cooldown > 0.0 or _trigger_held and not auto_fire:
+		return
+	if not is_melee and current_ammo <= 0:
+		start_reload()
+		return
+	_trigger_held = true
+	_cooldown = fire_rate
+	if not is_melee:
+		current_ammo -= 1
+		ammo_changed.emit(current_ammo, max_ammo)
+	_fire()
+	weapon_fired.emit()
+
+func release_trigger() -> void:
+	_trigger_held = false
+
+func start_reload() -> void:
+	if is_melee or _reloading or current_ammo >= max_ammo:
+		return
+	_reloading = true
+	_reload_timer = reload_time
+	weapon_reloading.emit()
+
+func _finish_reload() -> void:
+	_reloading = false
+	current_ammo = max_ammo
+	ammo_changed.emit(current_ammo, max_ammo)
+
+func _fire() -> void:
+	pass
+
+func _get_shot_origin() -> Vector3:
+	return muzzle.global_position if muzzle else global_position
+
+func _get_shot_basis() -> Basis:
+	return camera.global_transform.basis if camera else global_transform.basis
+
+func _apply_spread(basis: Basis, spread_deg: float) -> Basis:
+	if spread_deg <= 0.0:
+		return basis
+	var rad := deg_to_rad(spread_deg)
+	var rot_x := randf_range(-rad, rad)
+	var rot_y := randf_range(-rad, rad)
+	return basis * Basis.from_euler(Vector3(rot_x, rot_y, 0.0))
+
+func _hitscan_one(spread_deg: float) -> Dictionary:
+	var origin := _get_shot_origin()
+	var basis := _apply_spread(_get_shot_basis(), spread_deg)
+	var dir := -basis.z
+	var space := get_world_3d().direct_space_state
+	var query := PhysicsRayQueryParameters3D.create(origin, origin + dir * range)
+	if player:
+		query.exclude = [player.get_rid()]
+	var result := space.intersect_ray(query)
+	if not result.is_empty():
+		var collider: Node = result.collider
+		if collider and collider.has_method("take_damage"):
+			collider.take_damage(damage)
+		return result
+	return {}
